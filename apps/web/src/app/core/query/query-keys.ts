@@ -1,4 +1,5 @@
 export const queryKeys = {
+  faceCapabilities: ['face', 'capabilities'] as const,
   auth: ['auth'] as const,
   profile: ['profile'] as const,
   monitoring: (filters?: unknown) => filters === undefined ? ['admin', 'monitoring'] as const : ['admin', 'monitoring', filters] as const,

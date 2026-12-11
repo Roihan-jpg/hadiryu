@@ -21,7 +21,8 @@ Supabase lokal membutuhkan Docker Desktop. `npm run db:reset` menjalankan migrat
 - `packages/contracts` — kontrak Zod bersama
 - `supabase/migrations` — schema dan function PostgreSQL
 - `scripts/setup` — installer distribusi
-- `worker` — adapter Cloudflare Workers
+- `services/face-inference` — layanan private inference wajah Python
+- `deploy/vps` — konfigurasi Docker Compose & Caddy untuk VPS
 
 Package scope `@absensi/*` adalah identifier internal legacy. Jangan menggantinya secara parsial; rename package merupakan migration terpisah.
 

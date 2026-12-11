@@ -11,6 +11,7 @@ import { AppError } from './auth.js';
 import type { FaceEnrollmentService } from './face-enrollment.js';
 import { FaceTemplateCipher } from './face-template.js';
 import { verifyPassword, type SupabaseAuthConfig } from './supabase-auth.js';
+import {assertFaceDatabase,type FaceDeployment} from './face-runtime.js';
 
 export interface FaceInferenceClient {
   ready(): Promise<void>;
@@ -34,8 +35,8 @@ export function faceSessionHash(token: string): string { return createHash('sha2
 export class SupabaseFaceEnrollmentService implements FaceEnrollmentService {
   private readonly client: SupabaseClient;
   constructor(config: SupabaseAuthConfig, private readonly modelVersion:string,
-    private readonly inference: FaceInferenceClient, private readonly cipher:FaceTemplateCipher) {
-    if(!['localhost','127.0.0.1'].includes(new URL(config.url).hostname)) throw new Error('Enrollment requires local Supabase');
+    private readonly inference: FaceInferenceClient, private readonly cipher:FaceTemplateCipher,deployment:FaceDeployment='LOCAL') {
+    assertFaceDatabase(config.url,deployment);
     this.client=createClient(config.url,config.secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
   }
   private async rpc(name:string, args:Record<string,unknown>):Promise<unknown> {

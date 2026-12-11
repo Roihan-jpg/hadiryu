@@ -1,6 +1,6 @@
 # Deployment HadirYu
 
-Dokumen ini memakai Cloudflare Worker full-stack yang menyajikan asset Angular dan API Express dari origin yang sama. Tidak ada project ID, URL penjual, atau secret yang dipatok di source.
+Dokumen ini menjelaskan deployment produksi HadirYu menggunakan **Docker Compose + Caddy HTTPS** pada VPS (`deploy/vps/`) yang menyajikan aset Angular, API Express, dan private inference service dari satu origin HTTPS yang sama, dengan database Supabase hosted.
 
 ## 1. Selesaikan setup database
 
@@ -14,47 +14,42 @@ npm run setup:validate
 
 Jangan deploy sebelum login SuperAdmin dan konfigurasi **Jadwal & Lokasi** selesai.
 
-## 2. Siapkan Cloudflare Worker
+## 2. Bangun arsip rilis VPS
 
-Login ke akun Cloudflare milik pembeli:
-
-```bash
-npx wrangler login
-```
-
-Nama Worker default pada `wrangler.jsonc` adalah `hadir-yu`. Ubah nama ini bila sudah dipakai di akun pembeli. `compatibility_date` dan `nodejs_compat` harus dipertahankan serta diperbarui secara teruji pada release berikutnya.
-
-## 3. Simpan runtime secret
-
-URL Supabase dan secret key digunakan oleh backend Worker. Keduanya sengaja tidak ada di `wrangler.jsonc`:
-
-```bash
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_SECRET_KEY
-```
-
-Masukkan nilai project pembeli saat diminta. Jangan memakai secret penjual, project demo, atau key dari sekolah lain. Publishable key tidak dibutuhkan oleh bundle frontend karena Angular tidak mengakses Supabase Data API secara langsung.
-
-## 4. Verifikasi dan deploy
+Dengan Docker Desktop aktif di mesin build:
 
 ```bash
 npm run lint
 npm run typecheck
-npm test
-npm run build
-npx wrangler deploy
+npm run test:vps
+npm run vps:bundle
+node scripts/vps/smoke.mjs
 ```
 
-Worker melayani asset hasil build dari `apps/web/dist/web/browser` dan menjalankan Worker terlebih dahulu hanya untuk `/api` serta `/api/*`. Pemeriksaan origin API memakai origin URL request yang sedang dilayani, sehingga custom domain dan domain `workers.dev` tidak perlu dipatok ke source.
+`npm run vps:bundle` membangun image `hadiryu-api:vps` dan `hadiryu-inference:vps` (`linux/amd64`) serta mengemas arsip bebas credential di `.cache/vps-releases/pilot-*.tar.gz`.
 
-## 5. Custom domain
+## 3. Deploy ke VPS (`deploy/vps/`)
 
-Tambahkan custom domain melalui dashboard Cloudflare atau konfigurasi route milik akun pembeli. Setelah DNS aktif, uji:
+Ikuti panduan lengkap pada [deploy/vps/README.md](deploy/vps/README.md):
 
+1. Siapkan user non-root `deploy`, Docker Engine + Compose v2, firewall (`22`, `80`, `443`), serta buat volume eksternal Caddy (`hadiryu_caddy_data` dan `hadiryu_caddy_config`) bila VPS baru.
+2. Upload dan ekstrak arsip rilis ke `~/hadiryu/app`, lalu jalankan `sudo docker load -i images.tar`.
+3. Isi `/home/deploy/hadiryu/app/.env` (`chmod 600`) dengan `PUBLIC_HOST` (domain target, atau `PUBLIC_IP` bila memakai IP publik), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, dan `SUPABASE_SECRET_KEY`. Jangan memasukkan secret ke image Docker atau repository.
+4. Jalankan `prepare.py` untuk membuat `secrets/template.key` dan sertifikat mTLS internal, simpan backup terenkripsi ke tempat aman, lalu nyalakan stack:
+
+```bash
+sudo docker compose config --quiet
+sudo docker compose up -d inference api
+sudo docker compose up -d gateway
+```
+
+5. Arahkan DNS *A record* domain (DNS only / langsung ke IP VPS) dan pastikan `Caddyfile` menerbitkan sertifikat HTTPS otomatis.
+
+Setelah aktif, verifikasi:
 - login dan logout;
 - cookie session beratribut `Secure`, `HttpOnly`, dan kebijakan SameSite yang benar;
-- request dengan `Origin` asing ditolak;
-- check-in meminta lokasi hanya setelah tombol ditekan;
+- request dengan `Origin` asing ditolak (`403`);
+- check-in/checkout meminta lokasi & kamera sesuai aturan aktif;
 - upload lampiran dan foto profil;
 - ekspor Excel dari salinan template;
 - route Angular tetap kembali ke SPA pada refresh.
@@ -72,10 +67,8 @@ Sediakan variable runtime dari `.env.production.example` melalui secret manager 
 
 ## Migration release berikutnya
 
-Untuk pembeli yang memakai paket source baru, jalankan `npm ci` lalu `npm run setup` kembali. Installer memverifikasi checksum migration lama dan hanya menerapkan file baru. Backup database sebelum upgrade production dan jangan memakai `supabase db reset` pada hosted project.
-
-Script `db:link:hosted`, `db:deploy:hosted`, dan `db:advisors:hosted` menurunkan project ref dari `SUPABASE_URL`; script akan menolak linked project yang berbeda. `db:deploy:hosted` selalu menjalankan dry-run sebelum apply dan tidak menjalankan seed.
+Untuk pembaruan schema database hosted, jalankan `npm ci` lalu `npm run setup` (atau `npm run db:link:hosted`, `npm run db:deploy:hosted`, `npm run db:advisors:hosted`). Script menurunkan project ref dari `SUPABASE_URL`, menjalankan dry-run sebelum apply, dan tidak menjalankan seed. Backup database sebelum upgrade production dan jangan memakai `supabase db reset` pada hosted project.
 
 ## Rollback
 
-Migration database bersifat forward-only. Rollback release aplikasi dilakukan dengan redeploy source versi sebelumnya hanya jika schema tetap kompatibel. Untuk perubahan schema yang memerlukan koreksi, buat migration baru; jangan mengedit migration lama atau melakukan reset production.
+Migration database bersifat forward-only. Rollback release aplikasi dilakukan dengan memuat ulang image/arsip rilis sebelumnya hanya jika schema tetap kompatibel, sambil mempertahankan `.env` dan direktori `secrets/` VPS. Untuk perubahan schema yang memerlukan koreksi, buat migration baru; jangan mengedit migration lama atau melakukan reset production.

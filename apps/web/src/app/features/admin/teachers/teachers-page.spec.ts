@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TeachersPage } from './teachers-page';
 import { TeachersService } from './teachers.service';
+import { FaceCapabilitiesService } from '../../../core/face-capabilities.service';
 
 const teacher: Teacher = {
   id: 'de3eb0e2-b31e-4ec5-a932-05297d928368',
@@ -35,6 +36,7 @@ const response: TeacherListResponse = {
 
 describe('TeachersPage', () => {
   let fixture: ComponentFixture<TeachersPage>;
+  const enrollmentEnabled = signal(false);
   const list = vi.fn(async () => response);
   const create = vi.fn(async () => teacher);
   const update = vi.fn(async () => teacher);
@@ -49,6 +51,7 @@ describe('TeachersPage', () => {
   }));
 
   beforeEach(async () => {
+    enrollmentEnabled.set(false);
     list.mockClear();
     create.mockClear();
     update.mockClear();
@@ -59,6 +62,7 @@ describe('TeachersPage', () => {
     await TestBed.configureTestingModule({
       imports: [TeachersPage],
       providers: [
+        { provide: FaceCapabilitiesService, useValue: { enrollmentEnabled } },
         provideRouter([]),
         {
           provide: TeachersService,
@@ -85,6 +89,23 @@ describe('TeachersPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  it('shows reenrollment actions using backend capabilities for active Guru only', async () => {
+    await fixture.whenStable();
+    fixture.componentInstance.teachers.set([{ ...teacher, role: 'USER' }]);
+    enrollmentEnabled.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Izinkan daftar wajah ulang');
+    for (const account of [{ ...teacher, role: 'SECURITY_GUARD' as const }, { ...teacher, role: 'USER' as const, isActive: false }]) {
+      fixture.componentInstance.teachers.set([account]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).not.toContain('Izinkan daftar wajah ulang');
+    }
+    enrollmentEnabled.set(false);
+    fixture.componentInstance.teachers.set([{ ...teacher, role: 'USER' }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Izinkan daftar wajah ulang');
   });
 
   it('loads and renders the paginated teacher table', () => {

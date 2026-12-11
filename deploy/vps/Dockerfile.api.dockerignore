@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/api/
+!apps/api/package.json
+!apps/api/dist/**
+!packages/
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/dist/**
+!report-template.xlsx
+!.cache/
+!.cache/vps-build/
+!.cache/vps-build/model.json

@@ -52,4 +52,3 @@ npm run test:e2e
 ```
 
 `npm run setup` aman dijalankan ulang. Migration yang sudah tercatat diverifikasi checksum-nya dan akun existing tidak di-reset pada instalasi yang sudah selesai.
-

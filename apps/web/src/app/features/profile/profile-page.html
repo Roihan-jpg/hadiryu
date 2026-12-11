@@ -8,8 +8,8 @@
   @if (message()) { <p class="feedback feedback--success" role="status">{{ message() }}</p> }
 
   @if (user(); as currentUser) {
-    @if (localEvaluation && currentUser.role === 'USER') {
-      <a mat-button routerLink="/guru/face-enrollment">Pendaftaran wajah (evaluasi)</a>
+    @if (enrollmentEnabled() && currentUser.role === 'USER') {
+      <a mat-button routerLink="/guru/face-enrollment">Pendaftaran wajah</a>
     }
     <section class="profile-ledger" aria-labelledby="identity-title">
       <div class="identity-column">

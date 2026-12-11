@@ -1,0 +1,12 @@
+**
+!services/
+!services/face-inference/
+!services/face-inference/requirements.lock
+!services/face-inference/server.py
+!services/face-inference/simple_pipeline.py
+!services/face-inference/policy.py
+!services/face-inference/identity.py
+!services/face-inference/simple-model-manifest.json
+!deploy/
+!deploy/vps/
+!deploy/vps/prepare.py

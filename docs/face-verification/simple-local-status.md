@@ -74,3 +74,9 @@ Migration `20261012144040_face_enrollment_reference_portraits.sql` menambah foto
 Verifikasi update: migration up lokal PASS tanpa reset; pgTAP150/8 files PASS; targeted API15 PASS (enkripsi/otorisasi HTTP/transaksi database); frontend206/40 files PASS; inference23 PASS; E2E10 PASS pada mobile/laptop dengan kamera/gambar sintetis dan API fixture (termasuk foto admin dan submit manual). Lint/typecheck/build PASS dengan warning existing RouterLink/budget/Lottie/JSDOM. Ini bukan bukti acceptance wajah manusia.
 
 API regression tambahan final: 334 tests/64 files PASS, termasuk perubahan photo/enrollment dan domain absensi. Command mengecualikan legacy config/seed-dependent suites yang dijelaskan di atas. Tidak ada reset data pengguna.
+
+## Evaluasi kapasitas independen (16 Oktober 2026)
+
+Pengguna sebelumnya mengonfirmasi uji lokal berhasil; itu tidak diasumsikan membuktikan setiap gate/perangkat. Runner terisolasi kini mengukur foto yang diizinkan pada model nyata: 20 warm verifikasi p95 287,5 ms dan baseline20/20 p95 1.510,1 ms; GPS/kamera langsung tidak diukur. Burst5/10/20 tiga putaran hanya22/105 sukses (53 INFERENCE_BUSY,30 RATE_LIMITED). Peak seluruh cgroup653,8 MiB dalam batas2 CPU/3 GiB, tidak ada OOM; sepuluh skenario transaksi/security PASS dan nol duplikat.
+
+Acceptance kapasitas BELUM LULUS. Full run juga menemukan password acak bootstrap database uji di log; client bootstrap diperbaiki dan prepare-only terpisah memverifikasi log bersih. Rangkaian burst tidak diulang setelah perbaikan bootstrap dan artefak asli tidak diubah. Seluruh runtime/DB uji dibersihkan. Lihat [laporan lengkap](load-test-2026-10-16.md) dan [runbook](load-test-runbook.md). Tidak ada perubahan kode aplikasi, kebijakan antrean/rate limit, migrasi PostgreSQL langsung atau deployment. FV-SIMPLE tetap terbuka.
