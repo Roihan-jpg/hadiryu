@@ -1,8 +1,9 @@
 import express, { type Express } from 'express';
 import cookieParser from 'cookie-parser';
-import type { HealthResponse } from '@absensi/contracts';
+import { FaceCapabilitiesSchema, type HealthResponse } from '@absensi/contracts';
 import {
   AppError,
+  sendAppError,
   createAuthErrorHandler,
   registerAuthRoutes,
   type AuthService,
@@ -71,6 +72,7 @@ import { registerFaceEnrollmentRoutes, type FaceEnrollmentService } from './face
 import { registerSimpleFaceRoutes, type SimpleFaceService } from './simple-face.js';
 
 export interface CreateAppOptions {
+  readiness?:()=>Promise<void>;
   simpleFaceService?: SimpleFaceService;
   faceEnrollmentService?: FaceEnrollmentService;
   authService?: AuthService;
@@ -309,10 +311,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
     createRateLimiter(security.attendanceRateLimit),
   );
 
-  app.get('/health', (_request, response) => {
-    const body: HealthResponse = { status: 'ok' };
+  app.get('/api/face/capabilities', (_request, response) => {
+    response.set('Cache-Control', 'no-store').json(FaceCapabilitiesSchema.parse({
+      enrollmentEnabled: Boolean(options.simpleFaceService || options.faceEnrollmentService),
+    }));
+  });
 
-    response.status(200).json(body);
+  app.get('/health', async (_request, response) => {
+    try{
+      await options.readiness?.();
+      const body: HealthResponse = { status: 'ok' };
+      response.status(200).json(body);
+    }catch{sendAppError(response,new AppError(503,'SERVICE_NOT_READY','Layanan belum siap. Coba beberapa saat lagi.'));}
   });
 
   registerAuthRoutes(app, options.authService ?? unavailableAuthService, {

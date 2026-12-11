@@ -15,6 +15,7 @@ import { FaceTemplateCipher } from './face-template.js';
 import { verifyPassword, type SupabaseAuthConfig } from './supabase-auth.js';
 import { createAttendanceService, validatedLocation, jakartaDateTime, type SaveCheckInInput, type SaveCheckoutInput } from './attendance.js';
 import { SupabaseAttendanceRepository, checkInStorageRecord, checkoutStorageRecord, toFaceAttendance } from './supabase-attendance.js';
+import {assertFaceDatabase,type FaceDeployment} from './face-runtime.js';
 
 export interface SimpleInferenceClient extends FaceInferenceClient {
   simple(input: SimpleFaceInferenceRequest, signal: AbortSignal): Promise<z.infer<typeof FaceInferenceResultSchema>>;
@@ -55,10 +56,10 @@ export class SupabaseSimpleFaceService {
   private readonly client:SupabaseClient;
   private readonly legacy:SupabaseFaceEnrollmentService;
   constructor(private readonly config:SupabaseAuthConfig,private readonly modelVersion:string,
-    private readonly inference:SimpleInferenceClient,private readonly cipher:FaceTemplateCipher){
-    if(!['localhost','127.0.0.1'].includes(new URL(config.url).hostname))throw new Error('Simple face is local only');
+    private readonly inference:SimpleInferenceClient,private readonly cipher:FaceTemplateCipher,deployment:FaceDeployment='LOCAL'){
+    assertFaceDatabase(config.url,deployment);
     this.client=createClient(config.url,config.secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
-    this.legacy=new SupabaseFaceEnrollmentService(config,modelVersion,inference,cipher);
+    this.legacy=new SupabaseFaceEnrollmentService(config,modelVersion,inference,cipher,deployment);
   }
   private async rpc(name:string,args:Record<string,unknown>):Promise<unknown>{
     const {data,error}=await this.client.rpc(name,args);

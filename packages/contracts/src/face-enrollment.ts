@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { PasswordSchema } from './auth.js';
 
+export const FaceCapabilitiesSchema = z.strictObject({ enrollmentEnabled: z.boolean() });
+export type FaceCapabilities = z.infer<typeof FaceCapabilitiesSchema>;
+
 export const BiometricTemplateStatusSchema = z.enum(['ACTIVE', 'DISABLED', 'REVOKED']);
 export const FaceEnrollmentSessionRequestSchema = z.strictObject({ password: PasswordSchema });
 export type FaceEnrollmentSessionRequest = z.infer<typeof FaceEnrollmentSessionRequestSchema>;

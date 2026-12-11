@@ -24,6 +24,7 @@ coverage/
 *.key
 *.p12
 *.pfx
+*.dpapi
 
 # Local platform state
 .wrangler/
@@ -38,6 +39,7 @@ blob-report/
 out-tsc/
 
 # Logs and temporary files
+logs/
 *.log
 *.tmp
 *.temp
@@ -57,8 +59,7 @@ temp/
 Thumbs.db
 Desktop.ini
 
-# Codex local attachments
-.codex-remote-attachments/
+# Local face enrollment assets
 apps/web/public/assets/face-enrollment/*
 !apps/web/public/assets/face-enrollment/face-frame.png
 __pycache__/

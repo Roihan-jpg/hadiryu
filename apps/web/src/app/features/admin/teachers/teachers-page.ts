@@ -5,7 +5,7 @@ import type {
   UpdateTeacherRequest,
 } from '@absensi/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, OnInit, signal } from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -30,7 +30,7 @@ import { MatTableModule } from '@angular/material/table';
 import { TeachersService } from './teachers.service';
 import { focusFirstInvalidControl } from '../../../core/ui/form-focus';
 import { createIndonesianPaginatorIntl } from '../../../core/ui/paginator-intl';
-import { isLocalEvaluationHost } from '../../../core/local-evaluation';
+import { FaceCapabilitiesService } from '../../../core/face-capabilities.service';
 
 interface TeacherFormValue {
   nip: string;
@@ -59,7 +59,7 @@ interface ConfirmDialogData {
     <h2 mat-dialog-title>{{ teacher ? 'Ubah profil akun' : 'Tambah akun' }}</h2>
     <mat-dialog-content>
       <form class="dialog-form" [formGroup]="form" (ngSubmit)="submit()">
-        @if (showEnrollmentPhoto) {
+        @if (showEnrollmentPhoto()) {
           <section class="enrollment-photo" aria-label="Foto pendaftaran wajah">
             <strong>Foto pendaftaran wajah</strong>
             @if (photoUrl()) {
@@ -138,7 +138,9 @@ export class TeacherFormDialog implements OnInit {
   readonly teacher = inject<Teacher | null>(MAT_DIALOG_DATA);
   private readonly teachers = inject(TeachersService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly showEnrollmentPhoto = !!this.teacher && (this.teacher.role ?? 'USER') === 'USER' && isLocalEvaluationHost();
+  private readonly enrollmentEnabled = inject(FaceCapabilitiesService).enrollmentEnabled;
+  readonly showEnrollmentPhoto = computed(() => !!this.teacher && (this.teacher.role ?? 'USER') === 'USER' && this.enrollmentEnabled());
+  private photoRequested = false;
   readonly photoUrl = signal<string | null>(null);
   readonly photoMessage = signal('Memuat foto pendaftaran…');
   private readonly dialogRef = inject(MatDialogRef<TeacherFormDialog>);
@@ -166,12 +168,20 @@ export class TeacherFormDialog implements OnInit {
     gender: new FormControl<'FEMALE' | 'MALE' | ''>(this.teacher?.gender ?? '', { nonNullable: true, validators: [Validators.required] }),
   });
 
+  constructor() {
+    effect(() => {
+      if (this.showEnrollmentPhoto() && !this.photoRequested) {
+        this.photoRequested = true;
+        void this.loadPhoto();
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       const url = this.photoUrl();
       if (url) URL.revokeObjectURL(url);
     });
-    if (this.showEnrollmentPhoto) void this.loadPhoto();
   }
 
   private async loadPhoto(): Promise<void> {
@@ -282,7 +292,7 @@ export class ConfirmTeacherDialog {
   templateUrl: './teachers-page.html',
 })
 export class TeachersPage implements OnInit {
-  readonly localEvaluation=isLocalEvaluationHost();
+  readonly enrollmentEnabled = inject(FaceCapabilitiesService).enrollmentEnabled;
   confirmFaceReenrollment(teacher:Teacher):void {
     if(this.actionInProgress() || teacher.role!=='USER' || !teacher.isActive)return;
     const reference=this.dialog.open(ConfirmTeacherDialog,{width:'28rem',data:{

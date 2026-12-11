@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/api/
+!apps/api/package.json
+!apps/api/dist/**
+!apps/web/
+!apps/web/dist/
+!apps/web/dist/web/
+!apps/web/dist/web/browser/**
+!packages/
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/dist/**
+!scripts/
+!scripts/face-load/**

@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfilePage } from './profile-page';
 import { ProfileService } from './profile.service';
+import { FaceCapabilitiesService } from '../../core/face-capabilities.service';
 
 const teacher: AuthUser = {
   id: 'de3eb0e2-b31e-4ec5-a932-05297d928368',
@@ -30,9 +31,11 @@ describe('ProfilePage', () => {
   const uploadPhoto = vi.fn();
   const deletePhoto = vi.fn();
   const openCropDialog = vi.fn();
+  const enrollmentEnabled = signal(false);
 
   beforeEach(async () => {
     authUser = signal(teacher);
+    enrollmentEnabled.set(false);
     updateProfile.mockReset();
     uploadPhoto.mockReset();
     deletePhoto.mockReset();
@@ -46,6 +49,7 @@ describe('ProfilePage', () => {
     await TestBed.configureTestingModule({
       imports: [ProfilePage],
       providers: [
+        { provide: FaceCapabilitiesService, useValue: { enrollmentEnabled } },
         provideRouter([]),
         provideAngularQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })),
         { provide: AuthService, useValue: { user: authUser.asReadonly(), acceptUser, logout } },
@@ -55,6 +59,25 @@ describe('ProfilePage', () => {
 
     fixture = TestBed.createComponent(ProfilePage);
     fixture.detectChanges();
+  });
+
+  it('shows enrollment for Guru when enabled by the backend, independent of hostname', () => {
+    enrollmentEnabled.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/guru/face-enrollment"]')?.textContent)
+      .toContain('Pendaftaran wajah');
+    enrollmentEnabled.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/guru/face-enrollment"]')).toBeNull();
+  });
+
+  it('keeps enrollment out of SuperAdmin and Satpam profiles', () => {
+    enrollmentEnabled.set(true);
+    for (const role of ['SUPER_ADMIN', 'SECURITY_GUARD'] as const) {
+      authUser.set({ ...teacher, role });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('a[href="/guru/face-enrollment"]')).toBeNull();
+    }
   });
 
   it('shows a clear error when a profile update fails', async () => {

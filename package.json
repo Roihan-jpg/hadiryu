@@ -7,6 +7,12 @@
     "packages/*"
   ],
   "scripts": {
+    "prevps:bundle": "npm run build",
+    "vps:bundle": "node scripts/vps/bundle.mjs",
+    "test:vps": "node --test scripts/vps/config.test.mjs",
+    "preface:load": "npm run build",
+    "face:load": "node scripts/face-load/run.mjs",
+    "test:face-load": "node --test scripts/face-load/core.test.mjs scripts/face-load/report.test.mjs",
     "face:account": "node scripts/face-local-account.mjs",
     "face:service": "node scripts/face-local.mjs serve",
     "face:prepare": "node scripts/face-local.mjs prepare",
@@ -31,12 +37,11 @@
     "seed:guru8-ui:hosted": "node --env-file-if-exists=.env scripts/run-guru8-ui-seed-hosted.mjs",
     "e2e:install": "playwright install chromium",
     "lint": "eslint playwright.config.ts e2e scripts && npm run lint --workspaces --if-present",
-    "typecheck": "tsc -p tsconfig.e2e.json --noEmit && tsc -p worker/tsconfig.json --noEmit && npm run typecheck --workspaces --if-present",
-    "test": "npm run test:setup && npm run test:release-config && npm run test:worker && npm run test:workspaces",
+    "typecheck": "tsc -p tsconfig.e2e.json --noEmit && npm run typecheck --workspaces --if-present",
+    "test": "npm run test:setup && npm run test:release-config && npm run test:workspaces",
     "test:setup": "node --test scripts/setup/*.test.mjs",
     "test:setup:local": "node scripts/setup/local-integration.mjs",
     "test:release-config": "node --test scripts/release-config.test.mjs scripts/dev-config.test.mjs scripts/face-local-port.test.mjs",
-    "test:worker": "vitest run worker/index.spec.ts",
     "test:workspaces": "npm run test --workspaces --if-present",
     "test:e2e": "node scripts/run-e2e.mjs local",
     "test:e2e:face-ui": "playwright test --config e2e/face-ui.config.ts",
@@ -44,7 +49,6 @@
     "test:e2e:hosted": "node --env-file-if-exists=.env scripts/run-e2e.mjs hosted",
     "test:web": "npm run test --workspace @absensi/web",
     "test:api": "npm run test --workspace @absensi/api",
-    "build:worker": "npm run build --workspace @absensi/contracts && npm run build --workspace @absensi/web",
     "build": "npm run build --workspaces --if-present"
   },
   "engines": {
@@ -58,8 +62,7 @@
     "concurrently": "^10.0.0",
     "eslint": "^10.0.3",
     "supabase": "2.115.0",
-    "typescript-eslint": "^8.68.0",
-    "wrangler": "4.136.1"
+    "typescript-eslint": "^8.68.0"
   },
   "dependencies": {
     "pg": "8.23.0"

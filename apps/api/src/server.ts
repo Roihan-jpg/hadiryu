@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {setTimeout as pause} from 'node:timers/promises';
 
 import { createApp } from './app.js';
 import {
@@ -35,6 +37,9 @@ import { FaceTemplateCipher } from './face-template.js';
 import { PrivateFaceInferenceClient } from './face-inference-client.js';
 import { SupabaseFaceEnrollmentService } from './supabase-face-enrollment.js';
 import { SupabaseSimpleFaceService } from './simple-face.js';
+import {resolveFaceRuntime} from './face-runtime.js';
+import {ensureVpsFaceState} from './face-registry.js';
+import {AppError} from './auth.js';
 
 function commaSeparated(value: string | undefined): string[] {
   return (value ?? '')
@@ -55,18 +60,31 @@ function trustProxy(value: string | undefined): number | undefined {
 const port = Number.parseInt(process.env['API_PORT'] ?? '3000', 10);
 const supabaseConfig = loadSupabaseAuthConfig(process.env);
 const authService = new SupabaseAuthService(supabaseConfig);
-const simpleFaceEnabled=process.env['FACE_VERIFICATION_MODE']==='SIMPLE_LOCAL';
-const faceEnabled=process.env['FACE_ENROLLMENT_LOCAL']==='true'||simpleFaceEnabled;
-if(faceEnabled && (process.env['NODE_ENV']==='production' || !['localhost','127.0.0.1'].includes(new URL(supabaseConfig.url).hostname)))
-  throw new Error('Face enrollment is local evaluation only');
+const faceRuntime=resolveFaceRuntime(process.env,supabaseConfig.url);
+const simpleFaceEnabled=faceRuntime.simple;
+const faceEnabled=faceRuntime.enabled;
 const teacherService = new SupabaseTeacherService(supabaseConfig,faceEnabled);
 const templateKey=faceEnabled?await readFile(process.env['FACE_TEMPLATE_KEY_FILE']!):undefined;
 const faceInference = faceEnabled ? new PrivateFaceInferenceClient(process.env['FACE_INFERENCE_ORIGIN']!,{
     ca:await readFile(process.env['FACE_TLS_CA']!),cert:await readFile(process.env['FACE_TLS_CERT']!),key:await readFile(process.env['FACE_TLS_KEY']!),
   },process.env['FACE_MODEL_VERSION']!) : undefined;
 const faceCipher=faceEnabled?new FaceTemplateCipher('local-'+createHash('sha256').update(templateKey!).digest('hex').slice(0,24),templateKey!):undefined;
+if(faceRuntime.deployment==='VPS'){
+  const model:unknown=JSON.parse(await readFile(process.env['FACE_MODEL_REGISTRY_FILE']!,'utf8'));
+  const client=createClient(supabaseConfig.url,supabaseConfig.secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  await ensureVpsFaceState(client,model,process.env['FACE_MODEL_VERSION']!,'local-'+createHash('sha256').update(templateKey!).digest('hex').slice(0,24));
+  let ready=false;
+  const readinessDeadline=Date.now()+120_000;
+  while(Date.now()<readinessDeadline){
+    try{await faceInference!.ready();ready=true;break;}catch(error){
+      if(error instanceof AppError&&error.code==='MODEL_VERSION_MISMATCH')throw error;
+      await pause(2000);
+    }
+  }
+  if(!ready)throw new Error('FACE_INFERENCE_NOT_READY');
+}
 const faceEnrollmentService=faceEnabled&&!simpleFaceEnabled?new SupabaseFaceEnrollmentService(supabaseConfig,process.env['FACE_MODEL_VERSION']!,faceInference!,faceCipher!):undefined;
-const simpleFaceService=simpleFaceEnabled?new SupabaseSimpleFaceService(supabaseConfig,process.env['FACE_MODEL_VERSION']!,faceInference!,faceCipher!):undefined;
+const simpleFaceService=simpleFaceEnabled?new SupabaseSimpleFaceService(supabaseConfig,process.env['FACE_MODEL_VERSION']!,faceInference!,faceCipher!,faceRuntime.deployment):undefined;
 const settingsService = new SupabaseSettingsService(supabaseConfig);
 const attendanceRepository = new SupabaseAttendanceRepository(supabaseConfig);
 const attendanceService = createAttendanceService(attendanceRepository);
@@ -116,6 +134,7 @@ const logger = createStructuredLogger();
 const configuredTrustProxy = trustProxy(process.env['TRUST_PROXY_HOPS']);
 
 createApp({
+  ...(faceRuntime.deployment==='VPS'?{readiness:()=>faceInference!.ready()}:{}),
   ...(faceEnrollmentService ? {faceEnrollmentService}:{}),
   ...(simpleFaceService ? {simpleFaceService}:{}),
   adminAttendanceService,
@@ -142,6 +161,6 @@ createApp({
       ? {}
       : { trustProxy: configuredTrustProxy }),
   },
-}).listen(port, faceEnabled?'127.0.0.1':'0.0.0.0', () => {
+}).listen(port, faceRuntime.host, () => {
   logger.info({ event: 'api.started', port });
 });

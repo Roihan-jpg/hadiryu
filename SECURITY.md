@@ -10,9 +10,9 @@ Supabase Auth bukan sumber akun HadirYu. Tabel `auth.*` tetap menjadi komponen p
 
 - Jangan commit `.env`, database password, access token, secret/service key, atau session token.
 - Publishable key boleh dipakai client hanya bila arsitektur membutuhkannya; HadirYu saat ini mengakses Data API dari backend.
-- Secret key hanya boleh tersedia pada Express/Worker.
+- Secret key hanya boleh tersedia pada backend Express.
 - Database connection string installer tidak disimpan.
-- Gunakan secret manager provider production; jangan menaruh secret di `wrangler.jsonc`.
+- Gunakan konfigurasi runtime aman (`chmod 600`) atau secret manager platform; jangan menaruh secret di repository atau image Docker.
 - Rotasi credential jika pernah masuk log, screenshot, commit, atau tiket support.
 
 ## Boundary aplikasi

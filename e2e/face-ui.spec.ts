@@ -28,7 +28,7 @@ test('teacher edit renders the private enrollment photo on mobile and laptop',as
     if(path===`/api/admin/teachers/${guru.id}/face-photo`){
       await route.fulfill({contentType:'image/png',body:png,headers:{'Cache-Control':'no-store'}});return;
     }
-    const body=path==='/api/auth/me'?{user:admin}:path==='/api/admin/teachers'?{
+    const body=path==='/api/face/capabilities'?{enrollmentEnabled:true}:path==='/api/auth/me'?{user:admin}:path==='/api/admin/teachers'?{
       data:[{...guru,whatsappNumber:null,gender:'MALE',temporaryPasswordExpiresAt:null,
         createdAt:'2026-10-12T00:00:00.000Z',updatedAt:'2026-10-12T00:00:00.000Z'}],
       pagination:{page:1,pageSize:20,totalItems:1,totalPages:1},
@@ -136,6 +136,7 @@ test('SuperAdmin gets a useful first-enrollment explanation instead of a generic
     const path = new URL(route.request().url()).pathname;
     let body: unknown, status = 200;
     if (path === '/api/auth/me') body = { user: admin };
+    else if (path === '/api/face/capabilities') body = { enrollmentEnabled: true };
     else if (path === '/api/admin/teachers') body = { data: [{ ...guru, whatsappNumber: null, gender: 'MALE',
       temporaryPasswordExpiresAt: null, createdAt: '2026-10-06T00:00:00.000Z', updatedAt: '2026-10-06T00:00:00.000Z' }],
       pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 } };
